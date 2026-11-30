@@ -84,8 +84,12 @@ namespace UnityRuntimeGuid.Editor
                     scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive);
                 }
 
-                var rootGameObjects = scene.GetRootGameObjects().Cast<Object>().ToArray();
-                var dependencies = EditorUtility.CollectDependencies(rootGameObjects);
+                // Scene-level assets (lighting data with its lightmaps and light probes, skybox) are referenced by the
+                // scene file, not by its GameObjects.
+                var sceneAssets = AssetDatabase.GetDependencies(scenePath, false)
+                    .SelectMany(AssetDatabase.LoadAllAssetsAtPath);
+                var roots = scene.GetRootGameObjects().Cast<Object>().Concat(sceneAssets).ToArray();
+                var dependencies = EditorUtility.CollectDependencies(roots);
 
                 foreach (var dependency in dependencies)
                 {
