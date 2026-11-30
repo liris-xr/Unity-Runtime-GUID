@@ -140,12 +140,9 @@ namespace UnityRuntimeGuid
             if (isBuiltin)
                 return Guid.NewGuid().ToString("N");
             
-            var guid = AssetDatabase.GUIDFromAssetPath(path).ToString();
-            
-            if(string.IsNullOrEmpty(guid))
-                return Guid.NewGuid().ToString("N");
-            
-            return Guid.Parse(guid).ToString("N");
+            // Assets created at runtime have no path, and an empty GUID.
+            var guid = AssetDatabase.GUIDFromAssetPath(path);
+            return guid.Empty() ? Guid.NewGuid().ToString("N") : Guid.Parse(guid.ToString()).ToString("N");
         }
 
         private static string GetFullAssetBundlePath(Object asset)
