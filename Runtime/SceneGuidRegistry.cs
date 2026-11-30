@@ -12,7 +12,11 @@ namespace UnityRuntimeGuid
     [ExecuteInEditMode]
     public class SceneGuidRegistry : MonoBehaviour
     {
-        private const string GameObjectName = "SceneGuidRegistry";
+        /// <summary>
+        /// Name of the game object created to hold a scene's registry, which a package embedding the registry can
+        /// name after itself. Existing registries are found by component, whatever the name of their game object.
+        /// </summary>
+        public static string GameObjectName { get; set; } = "SceneGuidRegistry";
 
         private static readonly Dictionary<Scene, SceneGuidRegistry> SceneGuidRegistries = new();
 
