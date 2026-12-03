@@ -112,7 +112,10 @@ namespace UnityRuntimeGuid.Editor
             {
                 if (assets.Contains(entry.@object))
                 {
-                    assetsGuidRegistry.TryAdd(entry);
+                    // Its GUID kept (random for built-in assets), the rest read again: it may have been renamed or moved.
+                    var updated = AssetsGuidRegistry.CreateEntry(entry.@object);
+                    updated.guid = entry.guid;
+                    assetsGuidRegistry.TryAdd(updated);
                 }
             }
 

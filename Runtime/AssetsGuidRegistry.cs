@@ -92,8 +92,7 @@ namespace UnityRuntimeGuid
 
 #if UNITY_EDITOR
             if (AssetDatabase.Contains(obj))
-                return registry.GetOrCreateEntry(obj, o => new AssetGuidRegistryEntry
-                    { @object = o, guid = GetAssetGuid(o), assetBundlePath = GetFullAssetBundlePath(o) });
+                return registry.GetOrCreateEntry(obj, CreateEntry);
 #endif
             return new AssetGuidRegistryEntry { @object = obj, guid = Guid.NewGuid().ToString("N"), assetBundlePath = "" };
         }
@@ -104,6 +103,20 @@ namespace UnityRuntimeGuid
         }
 
 #if UNITY_EDITOR
+        /// <summary>
+        /// The entry of a project's asset, read from the asset database: read again when the registry is updated, as
+        /// renaming or moving the asset changes its path.
+        /// </summary>
+        public static AssetGuidRegistryEntry CreateEntry(Object asset)
+        {
+            AssetDatabase.TryGetGUIDAndLocalFileIdentifier(asset, out _, out long localFileId);
+            return new AssetGuidRegistryEntry
+            {
+                @object = asset, guid = GetAssetGuid(asset), assetBundlePath = GetFullAssetBundlePath(asset),
+                localFileId = localFileId
+            };
+        }
+
         private static string GetAssetPath()
         {
             var fullPath = Path.GetFullPath(Path.Combine(Application.dataPath, _assetsGuidRegistryPath));
