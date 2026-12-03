@@ -81,19 +81,21 @@ namespace UnityRuntimeGuid
             return registry.Remove(obj);
         }
 
+        /// <summary>
+        /// The entry of the asset. An asset created at runtime, or else not in the project, gets a new entry each time,
+        /// with a new GUID, kept out of the registry: the registry only holds the project's assets.
+        /// </summary>
         public AssetGuidRegistryEntry GetOrCreateEntry(Object obj)
         {
-            return registry.GetOrCreateEntry(obj, o => new AssetGuidRegistryEntry
-            {
-                @object = o,
+            if (TryGetEntry(obj, out var entry))
+                return entry;
+
 #if UNITY_EDITOR
-                guid = GetAssetGuid(o),
-                assetBundlePath = GetFullAssetBundlePath(o)
-#else
-                guid = Guid.NewGuid().ToString("N"),
-                assetBundlePath = ""
+            if (AssetDatabase.Contains(obj))
+                return registry.GetOrCreateEntry(obj, o => new AssetGuidRegistryEntry
+                    { @object = o, guid = GetAssetGuid(o), assetBundlePath = GetFullAssetBundlePath(o) });
 #endif
-            });
+            return new AssetGuidRegistryEntry { @object = obj, guid = Guid.NewGuid().ToString("N"), assetBundlePath = "" };
         }
         
         public IEnumerable<AssetGuidRegistryEntry> GetAllEntries()
