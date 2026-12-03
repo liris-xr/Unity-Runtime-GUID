@@ -16,8 +16,16 @@ namespace UnityRuntimeGuid
         private const string BuiltinResourcesPath = "Resources/unity_builtin_extra";
         private const string BuiltinExtraResourcesPath = "Library/unity default resources";
 
-        private static string _assetsGuidRegistryName = "AssetsGuidRegistry";
-        private static string _assetsGuidRegistryPath = $"Resources/{_assetsGuidRegistryName}.asset";
+        private const string AssetsGuidRegistryName = "AssetsGuidRegistry";
+
+#if UNITY_EDITOR
+        // In PLUME's folder of the project, under Resources/ for builds to load it.
+        private const string RegistryFolder = "Assets/PLUME/Resources";
+        private const string RegistryAssetPath = RegistryFolder + "/" + AssetsGuidRegistryName + ".asset";
+
+        // Where earlier versions created it.
+        private const string LegacyRegistryAssetPath = "Assets/Resources/" + AssetsGuidRegistryName + ".asset";
+#endif
         
         private static AssetsGuidRegistry _instance;
         
@@ -29,24 +37,24 @@ namespace UnityRuntimeGuid
                 return _instance;
             
 #if UNITY_EDITOR
-            var registryAssetPath = GetAssetPath();
+            _instance = AssetDatabase.LoadAssetAtPath<AssetsGuidRegistry>(RegistryAssetPath);
+            if (_instance != null)
+                return _instance;
 
-            try
+            CreateFolders(RegistryFolder);
+
+            // Moved, keeping its GUID: the preloaded assets still refer to it.
+            if (AssetDatabase.LoadAssetAtPath<AssetsGuidRegistry>(LegacyRegistryAssetPath) != null)
             {
-                _instance = AssetDatabase.LoadAssetAtPath(registryAssetPath, typeof(AssetsGuidRegistry)) as AssetsGuidRegistry;
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarningFormat("Unable to load AssetsGuidRegistry from {0}, error {1}", registryAssetPath,
-                    e.Message);
+                AssetDatabase.MoveAsset(LegacyRegistryAssetPath, RegistryAssetPath);
+                return _instance = AssetDatabase.LoadAssetAtPath<AssetsGuidRegistry>(RegistryAssetPath);
             }
 
-            if (_instance != null) return _instance;
             _instance = CreateInstance<AssetsGuidRegistry>();
-            AssetDatabase.CreateAsset(_instance, registryAssetPath);
+            AssetDatabase.CreateAsset(_instance, RegistryAssetPath);
             _instance.AddToPreloadedAssets();
 #else
-            _instance = Resources.Load<AssetsGuidRegistry>(_assetsGuidRegistryName);
+            _instance = Resources.Load<AssetsGuidRegistry>(AssetsGuidRegistryName);
             if (_instance == null)
             {
                 Debug.LogWarning("Failed to load assets GUID registry. Using default registry instead.");
@@ -117,23 +125,23 @@ namespace UnityRuntimeGuid
             };
         }
 
-        private static string GetAssetPath()
+        /// <summary>Creates the folder and its missing parents, "Assets/..." folders of the asset database.</summary>
+        public static void CreateFolders(string folder)
         {
-            var fullPath = Path.GetFullPath(Path.Combine(Application.dataPath, _assetsGuidRegistryPath));
-            Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
-            var configUri = new Uri(fullPath);
-            var projectUri = new Uri(Application.dataPath);
-            var relativeUri = projectUri.MakeRelativeUri(configUri);
-            return relativeUri.ToString();
+            if (AssetDatabase.IsValidFolder(folder))
+                return;
+
+            var parent = Path.GetDirectoryName(folder)!.Replace('\\', '/');
+            CreateFolders(parent);
+            AssetDatabase.CreateFolder(parent, Path.GetFileName(folder));
         }
 
         public void Commit()
         {
-            var registryAssetPath = GetAssetPath();
-            if (AssetDatabase.GetAssetPath(this) != registryAssetPath)
+            if (AssetDatabase.GetAssetPath(this) != RegistryAssetPath)
             {
                 Debug.LogWarningFormat("The asset path of AssetsGuidRegistry is wrong. Expect {0}, get {1}",
-                    registryAssetPath, AssetDatabase.GetAssetPath(this));
+                    RegistryAssetPath, AssetDatabase.GetAssetPath(this));
             }
 
             EditorUtility.SetDirty(this);
