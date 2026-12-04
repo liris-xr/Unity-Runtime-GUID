@@ -159,16 +159,10 @@ namespace UnityRuntimeGuid.Editor
             if (Application.isPlaying)
                 throw new Exception($"Calling {nameof(UpdateScenesGuidRegistry)} in play mode is not allowed.");
 
-            var prevScenePath = SceneManager.GetActiveScene().path;
-
-            foreach (var scenePath in scenePaths)
+            UpdateScenes(scenePaths, scene =>
             {
-                if (SceneManager.GetActiveScene().path != scenePath)
-                    EditorSceneManager.OpenScene(scenePath);
-
                 var sceneObjects = new List<Object>();
 
-                var scene = SceneManager.GetActiveScene();
                 var sceneObjectsGuidRegistry = SceneGuidRegistry.GetOrCreate(scene);
                 var prevSceneObjectsGuid = sceneObjectsGuidRegistry.Copy();
                 sceneObjectsGuidRegistry.Clear();
@@ -199,33 +193,36 @@ namespace UnityRuntimeGuid.Editor
                     if (!hasPrevGuid)
                         sceneObjectsGuidRegistry.GetOrCreateEntry(sceneObject);
                 }
-
-                EditorSceneManager.MarkSceneDirty(scene);
-                EditorSceneManager.SaveScene(scene);
-            }
-
-            if (SceneManager.GetActiveScene().path != prevScenePath)
-                EditorSceneManager.OpenScene(prevScenePath);
+            });
         }
 
         public static void ClearScenesGuidRegistry(IEnumerable<string> scenePaths)
         {
-            var prevScenePath = SceneManager.GetActiveScene().path;
+            UpdateScenes(scenePaths, scene => SceneGuidRegistry.GetOrCreate(scene).Clear());
+        }
 
+        // Updates a scene loaded in the editor in place, and opens any other one beside them. The scenes open are never
+        // replaced, so an untitled scene and unsaved changes are kept.
+        private static void UpdateScenes(IEnumerable<string> scenePaths, Action<Scene> update)
+        {
             foreach (var scenePath in scenePaths)
             {
-                if (SceneManager.GetActiveScene().path != scenePath)
-                    EditorSceneManager.OpenScene(scenePath);
+                var scene = Enumerable.Range(0, SceneManager.sceneCount).Select(SceneManager.GetSceneAt)
+                    .FirstOrDefault(s => s.path == scenePath);
+                var wasInHierarchy = scene.IsValid();
+                var wasLoaded = scene.isLoaded;
+                if (!wasLoaded)
+                    scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive);
 
-                var scene = SceneManager.GetActiveScene();
-                var sceneObjectsGuidRegistry = SceneGuidRegistry.GetOrCreate(scene);
-                sceneObjectsGuidRegistry.Clear();
+                update(scene);
                 EditorSceneManager.MarkSceneDirty(scene);
-                EditorSceneManager.SaveScene(scene);
-            }
+                // An untitled scene would ask where to save it.
+                if (!string.IsNullOrEmpty(scene.path))
+                    EditorSceneManager.SaveScene(scene);
 
-            if (SceneManager.GetActiveScene().path != prevScenePath)
-                EditorSceneManager.OpenScene(prevScenePath);
+                if (!wasLoaded)
+                    EditorSceneManager.CloseScene(scene, !wasInHierarchy);
+            }
         }
 
         private static bool IsAsset(Object obj)
