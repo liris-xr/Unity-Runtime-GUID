@@ -85,11 +85,15 @@ namespace UnityRuntimeGuid.Editor
                 }
 
                 // Scene-level assets (lighting data with its lightmaps and light probes, skybox) are referenced by the
-                // scene file, not by its GameObjects.
+                // scene file, not by its GameObjects. A built-in skybox (e.g. Default-Skybox) is not among the file's
+                // dependencies.
                 var sceneAssets = AssetDatabase.GetDependencies(scenePath, false)
                     .SelectMany(AssetDatabase.LoadAllAssetsAtPath);
-                var roots = scene.GetRootGameObjects().Cast<Object>().Concat(sceneAssets).ToArray();
-                var dependencies = EditorUtility.CollectDependencies(roots);
+                var roots = scene.GetRootGameObjects().Cast<Object>().Concat(sceneAssets).ToList();
+                var skybox = GetSkybox(scene);
+                if (skybox != null)
+                    roots.Add(skybox);
+                var dependencies = EditorUtility.CollectDependencies(roots.ToArray());
 
                 foreach (var dependency in dependencies)
                 {
@@ -130,6 +134,16 @@ namespace UnityRuntimeGuid.Editor
             }
 
             assetsGuidRegistry.Commit();
+        }
+
+        // The render settings are the active scene's.
+        private static Material GetSkybox(Scene scene)
+        {
+            var activeScene = SceneManager.GetActiveScene();
+            SceneManager.SetActiveScene(scene);
+            var skybox = RenderSettings.skybox;
+            SceneManager.SetActiveScene(activeScene);
+            return skybox;
         }
 
         public static void ClearAssetsGuidRegistry()
