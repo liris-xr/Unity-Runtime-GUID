@@ -19,12 +19,27 @@ namespace UnityRuntimeGuid
         private const string AssetsGuidRegistryName = "AssetsGuidRegistry";
 
 #if UNITY_EDITOR
-        // In PLUME's folder of the project, under Resources/ for builds to load it.
-        private const string RegistryFolder = "Assets/PLUME/Resources";
-        private const string RegistryAssetPath = RegistryFolder + "/" + AssetsGuidRegistryName + ".asset";
+        private const string DefaultRegistryFolder = "Assets/Resources";
+        private const string DefaultRegistryAssetPath = DefaultRegistryFolder + "/" + AssetsGuidRegistryName + ".asset";
 
-        // Where earlier versions created it.
-        private const string LegacyRegistryAssetPath = "Assets/Resources/" + AssetsGuidRegistryName + ".asset";
+        private static string _registryFolder = DefaultRegistryFolder;
+
+        /// <summary>
+        /// The project folder holding the registry, a Resources folder for builds to load it. A registry found in the
+        /// default folder, Assets/Resources, is moved there, keeping its GUID.
+        /// </summary>
+        public static string RegistryFolder
+        {
+            get => _registryFolder;
+            set
+            {
+                if (_registryFolder == value) return;
+                _registryFolder = value;
+                _instance = null;
+            }
+        }
+
+        private static string RegistryAssetPath => RegistryFolder + "/" + AssetsGuidRegistryName + ".asset";
 #endif
         
         private static AssetsGuidRegistry _instance;
@@ -44,9 +59,9 @@ namespace UnityRuntimeGuid
             CreateFolders(RegistryFolder);
 
             // Moved, keeping its GUID: the preloaded assets still refer to it.
-            if (AssetDatabase.LoadAssetAtPath<AssetsGuidRegistry>(LegacyRegistryAssetPath) != null)
+            if (AssetDatabase.LoadAssetAtPath<AssetsGuidRegistry>(DefaultRegistryAssetPath) != null)
             {
-                AssetDatabase.MoveAsset(LegacyRegistryAssetPath, RegistryAssetPath);
+                AssetDatabase.MoveAsset(DefaultRegistryAssetPath, RegistryAssetPath);
                 return _instance = AssetDatabase.LoadAssetAtPath<AssetsGuidRegistry>(RegistryAssetPath);
             }
 
